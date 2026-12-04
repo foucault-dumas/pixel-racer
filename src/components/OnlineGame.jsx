@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types -- Internal game screen. */
 import { useEffect, useRef, useState } from 'react';
 import Notebook from './Notebook';
+import RaceDock from './RaceDock';
 import Rules from './Rules';
 import { PENS, choices, inspectMove, naturalPoint, raceTangent, raceStartPositions, same, presetTrack } from '../lib/racing';
 import { newToken, savedRooms, remember, roomLink, roomRequest, parsePersonalLink, resumeView, roomPeople } from '../lib/online';
@@ -23,7 +24,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
   const [view,setView] = useState(options.create?'create':'checking');
   const [recoveryLink,setRecoveryLink] = useState('');
   const [backedUp,setBackedUp] = useState(!!entry.recoverySaved);
-  const [selected,setSelected] = useState(null), [help,setHelp] = useState(true), [zoom,setZoom] = useState(1);
+  const [selected,setSelected] = useState(null), [help,setHelp] = useState(true), [panelOpen,setPanelOpen] = useState(false);
   const [share,setShare] = useState(null), [copied,setCopied] = useState(false), [rules,setRules] = useState(false);
   const dialog = useRef(null);
   const race = data?.race, track = data?.track || options.track || presetTrack();
@@ -133,6 +134,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
   function selectPoint(p) {if(myTurn && available)setSelected(p);}
   function commit() {
     if(!myTurn || !available)return;
+    setPanelOpen(false);
     if(phase==='placement')act('place',{point:selected || startNodes[0]});
     if(phase==='playing' && moveCheck?.valid)act('move',{point:selected});
   }
@@ -159,16 +161,19 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
     catch {setShare(null);}
   }
   const link=share ? roomLink(entry.room,share==='invite'?'invite':'player',share==='invite'?entry.invite:entry.token) : '';
-  return <div className="desk">
-    <header className="masthead"><button className="brand brand-button" onClick={onClose}><span className="brand-mark">pr<span>↗</span></span><span>PIXEL RACER<small>LE CAHIER QUI VOYAGE</small></span></button><div className="header-actions"><button className="sound-button" aria-pressed={soundEnabled} aria-label={soundEnabled?'Couper le son des tours':'Activer le son des tours'} title="Un petit clic quand ton tour arrive. Le navigateur peut suspendre le son en arrière-plan." onClick={toggleSound}><span aria-hidden="true">{soundEnabled?'🔊':'🔇'}</span> {soundEnabled?'Son activé':'Son coupé'}</button><button className="rules-button" onClick={()=>setRules(true)}>ⓘ Les règles du cahier</button></div></header>
-    <div className="title-row"><div><p className="eyebrow">CHACUN CHEZ SOI. LE MÊME CAHIER.</p><h1>Les copains, <em>à un trait d’ici.</em></h1></div><span className="margin-note">400 km ?<br/><span>Toujours la même récré.</span></span></div>
-    <div className="session-tools">
+  const sessionTools=(<div className="session-tools">
         {data && !backedUp && share!=='player' && <div className="backup-note"><strong>Pour revenir demain</strong><p>Garde ton lien personnel, même si ce navigateur mémorise ton Bic.</p><button className="secondary" onClick={()=>showLink('player')}>Garder mon lien personnel</button></div>}
         {data && share && <div className="share-box"><p><strong>{share==='invite'?'À envoyer aux copains':'Ton passeport pour cette course'}</strong><br/>{share==='invite'?'Ce lien permet de prendre un Bic avant le départ.':'Garde ce lien dans tes notes ou tes favoris. Il retrouve ton Bic même sur un autre appareil. Il est privé : ne l’envoie pas aux autres joueurs.'}</p><input aria-label={share==='invite'?'Lien d’invitation':'Lien personnel privé'} readOnly value={link} onFocus={e=>e.target.select()}/><button className="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopied(true);}catch{setError('Sélectionne le lien et copie-le manuellement.');}}}>{copied?'Lien copié ✓':'Copier le lien'}</button>{share==='player' && <button className="secondary" onClick={keepLink}>J’ai gardé mon lien</button>}<button className="text-button" onClick={()=>setShare(null)}>{share==='player'?'Plus tard':'Fermer'}</button></div>}
-    </div>
+    </div>);
+  return <div className={`desk ${race?'race-desk':''}`}>
+    <header className="masthead"><button className="brand brand-button" onClick={onClose}><span className="brand-mark">pr<span>↗</span></span><span>PIXEL RACER<small>LE CAHIER QUI VOYAGE</small></span></button><div className="header-actions"><button className="sound-button" aria-pressed={soundEnabled} aria-label={soundEnabled?'Couper le son des tours':'Activer le son des tours'} title="Un petit clic quand ton tour arrive. Le navigateur peut suspendre le son en arrière-plan." onClick={toggleSound}><span aria-hidden="true">{soundEnabled?'🔊':'🔇'}</span> {soundEnabled?'Son activé':'Son coupé'}</button><button className="rules-button" onClick={()=>setRules(true)}>ⓘ Les règles du cahier</button></div></header>
+    <div className="title-row"><div><p className="eyebrow">CHACUN CHEZ SOI. LE MÊME CAHIER.</p><h1>Les copains, <em>à un trait d’ici.</em></h1></div><span className="margin-note">400 km ?<br/><span>Toujours la même récré.</span></span></div>
+    {!race && sessionTools}
     <main className={`game-layout ${!data ? 'entry-layout' : ''}`}>
-      <Notebook {...{track,race,player,phase,zoom,setZoom,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard}} error={null} editing={false} draft={[]} notebook={1} tangent={raceTangent(track)}/>
-      <aside className="side-panel online-panel">
+      <Notebook {...{track,race,player,phase,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard}} viewerId={data?.me} canPlay={myTurn} error={null} editing={false} draft={[]} notebook={1} tangent={raceTangent(track)}/>
+      {race&&panelOpen&&<button className="race-panel-backdrop" aria-label="Fermer les options" onClick={()=>setPanelOpen(false)}/>}
+      <aside id="race-options" className={`side-panel online-panel ${panelOpen?'is-open':''}`}>
+        {race&&<button className="mobile-panel-close secondary" onClick={()=>setPanelOpen(false)}>Revenir au circuit ×</button>}
         <div className="panel-kicker">{!data?'ON OUVRE LE CAHIER':!race?'LES COPAINS ARRIVENT':winner?'LA GLOIRE DE LA RÉCRÉ':myTurn?'À TON TOUR':'LE CAHIER CIRCULE'}</div>
         <h2 style={{color:player?.color}}>{winner?`${winner.name} gagne !`:data ? myTurn?'À toi de jouer !':player?`À ${player.name} de jouer`:'On attend les Bics…':view==='checking'?'On retrouve ton Bic…':view==='create'?'Inviter les copains':view==='join'?'Première visite ?':view==='full'?'Toutes les places sont prises':view==='started'?'La course a déjà commencé':'Reprendre la course'}</h2>
         {!data && view==='checking' && <p className="hint" role="status">Un instant, on vérifie ta place dans ce cahier.</p>}
@@ -205,21 +210,24 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
           {myTurn && phase==='placement' && <><p className="hint">Choisis ta place, puis joue ton premier coup dans la foulée.</p><button className="primary" disabled={!available || !startNodes.length || (selected && !startNodes.some(p=>same(p,selected)))} onClick={commit}>Poser mon Bic {selected?'ici':'au départ'} ↗</button></>}
           {myTurn && phase==='playing' && <>
             <p className="hint">{player.turns===0?'Garde la main : joue ton premier coup maintenant, un carreau maximum.':player.penalty?`Encore ${player.penalty} coup${player.penalty>1?'s':''} à un carreau maximum.`:'Reporte ton dernier trait. Choisis le point suivant.'}</p>
-            {help && <div className="move-pad" aria-label="Les neuf destinations possibles">{moves.map((p,i)=>{const check=inspectMove(race,p,track);return <button key={i} aria-label={`Destination ${p.x}, ${p.y}${check.crash?', sortie de piste':''}`} aria-pressed={same(selected,p)} disabled={!available || !check.valid} className={check.crash?'risky':''} onClick={()=>setSelected(p)}>{['↖','↑','↗','←','•','→','↙','↓','↘'][i]}</button>;})}</div>}
+            {help && <div className="move-pad" aria-label="Les neuf destinations possibles">{moves.map((p,i)=>{const check=inspectMove(race,p,track);return <button key={i} aria-label={`Destination ${p.x}, ${p.y}${check.crash?', sortie de piste':''}`} aria-pressed={same(selected,p)} disabled={!available || !check.valid} className={check.crash?'risky':''} onClick={()=>{setSelected(p);setPanelOpen(false);}}>{['↖','↑','↗','←','•','→','↙','↓','↘'][i]}</button>;})}</div>}
             <p className="selection-note">{selected?`Point choisi : ${selected.x} · ${selected.y}`:'Choisis une intersection du cahier.'}</p>
             {moveCheck && (!moveCheck.valid || moveCheck.crash) && <p className="move-warning">{moveCheck.valid?'Sortie de piste : quatre coups au ralenti.':moveCheck.reason}</p>}
             <button className="primary" style={{background:player.color}} disabled={!available || !moveCheck?.valid} onClick={commit}>{busy?'Enregistrement…':'Tracer mon coup ↗'}</button>
-            {!help && <button className="text-button" disabled={!available} onClick={()=>setSelected(naturalPoint(player))}>Je suis bloqué : montrer mon point d’inertie</button>}
+            {!help && <button className="text-button" disabled={!available} onClick={()=>{setSelected(naturalPoint(player));setPanelOpen(false);}}>Je suis bloqué : montrer mon point d’inertie</button>}
           </>}
           {race && !winner && <label className="toggle"><input type="checkbox" checked={help} onChange={e=>setHelp(e.target.checked)}/><span>Aide au calcul<small>Les neuf points pour retrouver la main.</small></span></label>}
           {winner && <><div className="winner-doodle" aria-hidden="true">★</div><p className="winner-summary">Un tour complet en {winner.turns} coups.<br/>Les traits restent dans ce cahier.</p><button className="primary" onClick={onClose}>Préparer une autre course ↗</button></>}
           {race && <ol className="scoreboard">{race.players.map((p,i)=><li key={p.id} className={i===race.active?'active':''} style={{'--pen':p.color}}><span className="ink-dot"/><span>{p.name}<small>{p.turns} coup{p.turns>1?'s':''}{p.penalty?` · ralenti ${p.penalty}`:''}</small></span>{i===race.active && <b>←</b>}</li>)}</ol>}
           <button className="text-button" onClick={()=>showLink('player')}>Retrouver mon lien personnel</button>
         </>}
+        {race&&sessionTools}
         {error && <p className="editor-error" role="alert">{error}</p>}
         {connection==='offline' && <p className="connection-warning" role="status">Connexion interrompue. {data?'Les derniers traits enregistrés restent visibles.':''} <button className="text-button" disabled={busy} onClick={()=>refreshRef.current()}>Réessayer</button></p>}
         <button className="text-button abandon" onClick={onClose}>Revenir à mes cahiers</button>
+        {race&&<p className="small-note camera-help">Pince ou utilise la molette pour zoomer, glisse pour te déplacer. « Mon coup » retrouve ton jeu ; un prénom cadre sa voiture.</p>}
       </aside>
+      {race&&<RaceDock {...{player,winner,phase,selected,moveCheck,busy,panelOpen}} canPlay={myTurn} error={error || (connection==='offline'?'Connexion interrompue. Ouvre les options pour réessayer.':'')} disabled={!available || (phase==='placement'?!startNodes.length||!!(selected&&!startNodes.some(p=>same(p,selected))):!moveCheck?.valid)} onCommit={commit} onDetails={()=>setPanelOpen(v=>!v)}/>}
     </main>
     <footer className="game-footer"><p role="status">{busy?'Le cahier enregistre…':connection==='offline'?'En attente de connexion.':race?.message || 'Chacun son Bic, chacun son rythme. Aucun chronomètre.'}</p><span>2–6 joueurs · à distance · sauvegarde après chaque coup</span></footer>
     {rules && <dialog ref={dialog} className="paper-dialog" onCancel={()=>setRules(false)}><Rules close={()=>setRules(false)}/></dialog>}
