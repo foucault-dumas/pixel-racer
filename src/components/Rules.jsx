@@ -10,6 +10,8 @@ export default function Rules({close}) {
       <li><strong>Le bord ? Quatre coups au ralenti.</strong>Le bord de la feuille peut servir de mur extérieur. Toucher ou traverser un bord te replace dans la piste, juste avant la sortie. Tu repars à l’arrêt, puis avances d’un carreau maximum pendant tes quatre prochains coups.</li>
       <li><strong>Un vrai tour, dans le bon sens.</strong>Repasser le départ tout de suite ou couper par l’intérieur ne compte pas. Tu dois dépasser la ligne, pas simplement t’y arrêter.</li>
     </ol>
-    <p className="small-note">Clavier : donne le focus au cahier, utilise les flèches pour choisir et Entrée pour jouer. Sur téléphone, zoome et fais défiler le cahier ; trace ton circuit au doigt.</p><button className="primary" onClick={close}>J’ai retrouvé le coup de main ↗</button>
+    <p className="small-note">Pince ou utilise la molette pour zoomer ; glisse pour déplacer la vue. « Mon coup » cadre ta voiture et le coup à préparer ; « Tout le circuit » retrouve la vue d’ensemble. Touche un prénom pour regarder sa voiture, sans changer le tour. Un toucher choisit un point : confirme ensuite pour jouer.</p>
+    <p className="small-note">Dans l’éditeur, choisis « Tracer » pour dessiner ou « Déplacer la vue » pour naviguer. Deux doigts déplacent et zooment toujours, sans tracer.</p>
+    <p className="small-note">Clavier, quand le cahier a le focus : + et − pour zoomer, 0 pour tout voir, F pour mon coup, Maj + flèches pour déplacer la vue. Les flèches seules choisissent un point, Entrée confirme et Échap annule la sélection.</p><button className="primary" onClick={close}>J’ai retrouvé le coup de main ↗</button>
   </>;
 }

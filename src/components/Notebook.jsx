@@ -1,6 +1,8 @@
 /* eslint-disable react/prop-types -- Internal view receives the typed-by-contract game state. */
 import { useRef } from 'react';
 import { COLS, ROWS, point, inspectMove } from '../lib/racing';
+import { fitScale, MAX_SCALE, visibleBounds } from '../lib/circuit-view';
+import useCircuitView from './useCircuitView';
 const points = ps => ps.map(p=>`${p.x},${p.y}`).join(' ');
 const path = ps => ps.length?`M${ps.map(p=>`${p.x} ${p.y}`).join('L')}Z`:'';
 
@@ -24,21 +26,20 @@ function Car({player,index,active,tangent}) {
   </g>;
 }
 
-export default function Notebook({track,race,player,phase,error,editing,tool,draft,notebook,zoom,setZoom,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard,tangent}) {
-  const svgRef=useRef(null), drawing=useRef(false), pointerStart=useRef(null);
+export default function Notebook({track,race,player,phase,error,editing,tool,draft,notebook,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard,tangent,viewerId,canPlay=true,onDrawStroke}) {
+  const svgRef=useRef(null);
+  const camera=useCircuitView({svgRef,track,race,player,viewerId,canPlay,help,selected,moves,editing,tool,notebook,selectPoint,onDrawStroke,keyboard});
+  const frame=visibleBounds(camera.view,camera.size),liveDraft=[...draft,...camera.stroke];
+  const zoom=Math.round(camera.view.scale/fitScale(camera.size)*100);
+  const own=race?.players.find(p=>p.id===(viewerId??player?.id));
   const mid=track.finish?point((track.finish.a.x+track.finish.b.x)/2,(track.finish.a.y+track.finish.b.y)/2):null;
-  function localPoint(event){
-    const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svgRef.current.getScreenCTM().inverse());
-    return point(Math.max(0,Math.min(COLS,Math.round(p.x))),Math.max(0,Math.min(ROWS,Math.round(p.y))));
-  }
   return <section className="notebook" aria-label="Cahier de course">
     <div className="binding" aria-hidden="true">{Array.from({length:10},(_,i)=><i key={i}/>)}</div>
     <div className="page-heading"><span>Cahier de courses <b>n° {String(notebook).padStart(2,'0')}</b></span><span className="page-status">{phase==='setup'?editing?'Le coin dessin':'Avant la récré':phase==='placement'?'Sur la ligne':phase==='finished'?'Le dernier mot':`Manche ${Math.min(...race.players.map(p=>p.turns))+1}`}</span></div>
-    <div className="board-scroll"><div className="board-size" style={{width:`${zoom*100}%`}}>
-      <svg ref={svgRef} className={`board ${editing?'drawing':''}`} viewBox={`0 0 ${COLS} ${ROWS}`} tabIndex={0} role="application" aria-label="Circuit sur petits carreaux. Cliquer pour choisir un point. En course : flèches pour choisir, Entrée pour jouer, Échap pour annuler." onKeyDown={keyboard}
-        onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.focus({preventScroll:true});pointerStart.current={x:e.clientX,y:e.clientY,moved:false};if(editing&&tool!=='finish'){selectPoint(localPoint(e));drawing.current=true;e.currentTarget.setPointerCapture(e.pointerId);}}}
-        onPointerMove={e=>{if(pointerStart.current&&Math.hypot(e.clientX-pointerStart.current.x,e.clientY-pointerStart.current.y)>7)pointerStart.current.moved=true;if(drawing.current&&editing&&tool!=='finish')selectPoint(localPoint(e));}}
-        onPointerUp={e=>{if(!drawing.current&&pointerStart.current&&!pointerStart.current.moved)selectPoint(localPoint(e));drawing.current=false;pointerStart.current=null;}} onPointerCancel={()=>{drawing.current=false;pointerStart.current=null;}}>
+    {race && <nav className="camera-players" aria-label="Cadrer une voiture sans changer le tour">{race.players.map(p=><button key={p.id} type="button" style={{'--pen':p.color}} title={`Voir ${p.name}${p.id===player.id?' · à son tour':''}`} aria-label={`Voir la voiture de ${p.name}${p.id===player.id?' · joueur actif':''}`} aria-pressed={['turn','player'].includes(camera.mode)&&camera.inspected===p.id} onClick={()=>camera.focus(p.id,false)}><i className="ink-dot"/><span>{p.name}</span>{p.id===player.id&&<b aria-hidden="true">←</b>}</button>)}</nav>}
+    {editing && <div className="camera-editor"><button aria-pressed={!camera.navigate} onClick={()=>camera.setNavigate(false)}>{tool==='finish'?'Poser le départ':'Tracer'}</button><button aria-pressed={camera.navigate} onClick={()=>camera.setNavigate(true)}>Déplacer la vue</button><span>Deux doigts pour déplacer et zoomer.</span></div>}
+    <div className="board-viewport">
+      <svg ref={svgRef} className={`board ${editing&&!camera.navigate?'drawing':''}`} viewBox={`${frame.left} ${frame.top} ${frame.right-frame.left} ${frame.bottom-frame.top}`} tabIndex={0} role="application" aria-label="Circuit sur petits carreaux. Cliquer pour choisir, glisser pour déplacer, pincer ou utiliser la molette pour zoomer. Clavier : plus et moins pour zoomer, zéro pour tout voir, F pour mon coup, Maj et flèches pour déplacer la vue. Flèches pour choisir un point, Entrée pour jouer, Échap pour annuler." {...camera.pointerHandlers}>
         <defs>
           <pattern id="squares" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="#9cbeda" strokeWidth=".028"/></pattern>
           <pattern id="major-squares" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="url(#squares)"/><path d="M5 0H0V5" fill="none" stroke="#8aaecb" strokeWidth=".035"/></pattern>
@@ -47,7 +48,7 @@ export default function Notebook({track,race,player,phase,error,editing,tool,dra
         <rect width={COLS} height={ROWS} fill="url(#major-squares)"/><path d="M3 0V40" stroke="#d78b8d" strokeWidth=".07" opacity=".7"/>
         {!error && <path d={`${path(track.outer)} ${path(track.inner)}`} fill="#faf7e9" fillOpacity=".55" fillRule="evenodd"/>}
         {[track.outer,track.inner].map((poly,i)=><polygon key={i} points={points(poly)} className="track-border"/>)}
-        {editing&&draft.length>0 && <><polyline points={points(draft)} className="draft-border"/>{draft.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r=".15" fill="#b34b4c"/>)}</>}
+        {editing&&liveDraft.length>0 && <><polyline points={points(liveDraft)} className="draft-border"/>{liveDraft.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r=".15" fill="#b34b4c"/>)}</>}
         {track.finish && <g>
           <line x1={track.finish.a.x} y1={track.finish.a.y} x2={track.finish.b.x} y2={track.finish.b.y} stroke="#313e56" strokeWidth=".35"/>
           <line x1={track.finish.a.x} y1={track.finish.a.y} x2={track.finish.b.x} y2={track.finish.b.y} stroke="#faf7ed" strokeWidth=".2" strokeDasharray=".5 .5"/>
@@ -70,7 +71,13 @@ export default function Notebook({track,race,player,phase,error,editing,tool,dra
         </g>}
         {selected && <g>{phase==='playing' && <line x1={player.position.x} y1={player.position.y} x2={selected.x} y2={selected.y} stroke={moveCheck?.crash?'#b85241':player.color} strokeDasharray=".18 .13" strokeWidth=".14"/>}<circle cx={selected.x} cy={selected.y} r=".47" fill="none" stroke={player?.color??'#234eac'} strokeWidth=".12"/></g>}
       </svg>
-    </div></div>
-    <div className="page-footer"><span><i className="ink-dot"/>{editing?'Les traits suivent les intersections.':phase==='playing'?'Un point, un trait, au suivant.':'Les souvenirs tiennent dans un carreau.'}</span><div className="zoom"><button aria-label="Dézoomer" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-.25))}>−</button><button onClick={()=>setZoom(1)} aria-label="Ajuster le circuit à la page">{Math.round(zoom*100)} %</button><button aria-label="Zoomer" disabled={zoom>=2} onClick={()=>setZoom(z=>Math.min(2,z+.25))}>+</button></div></div>
+      <button className="circuit-minimap" aria-label="Miniature du circuit. Cliquer pour déplacer la vue ; Entrée pour tout voir." onClick={e=>{if(e.detail===0){camera.fit();return;}const r=e.currentTarget.querySelector('svg').getBoundingClientRect();camera.jump({x:(e.clientX-r.left)/r.width*COLS,y:(e.clientY-r.top)/r.height*ROWS});}}><svg viewBox={`0 0 ${COLS} ${ROWS}`} aria-hidden="true"><rect width={COLS} height={ROWS} fill="#fbf8ee"/>{[track.outer,track.inner].map((poly,i)=><polygon key={i} points={points(poly)} fill="none" stroke="#334d75" strokeWidth=".65"/>)}{race?.players.filter(p=>p.position).map(p=><circle key={p.id} cx={p.position.x} cy={p.position.y} r="1.2" fill={p.color}/>)}<rect x={frame.left} y={frame.top} width={frame.right-frame.left} height={frame.bottom-frame.top} fill="#234eac" fillOpacity=".1" stroke="#234eac" strokeWidth=".65"/></svg></button>
+    </div>
+    <div className="page-footer camera-toolbar">
+      <button className="camera-fit" aria-label="Tout le circuit" aria-pressed={camera.mode==='all'} onClick={camera.fit}><span className="camera-full-label">Tout le circuit</span><span className="camera-short-label">Circuit</span></button>
+      {race && <button aria-pressed={camera.mode==='turn'} onClick={()=>camera.focus()}>{canPlay?'Mon coup':own?.position?'Ma voiture':'Mon départ'}</button>}
+      <div className="zoom"><button aria-label="Dézoomer" disabled={zoom<=100} onClick={()=>camera.zoom(1/1.35)}>−</button><span className="zoom-value" aria-label="Niveau de zoom">{zoom} %</span><button aria-label="Zoomer" disabled={camera.view.scale>=MAX_SCALE} onClick={()=>camera.zoom(1.35)}>+</button></div>
+      <details className="camera-pan"><summary aria-label="Commandes de déplacement de la vue" title="Déplacer la vue">✥</summary><div><button aria-label="Vue vers le haut" onClick={()=>camera.pan(0,-100)}>↑</button><button aria-label="Vue vers la gauche" onClick={()=>camera.pan(-100,0)}>←</button><button aria-label="Vue vers la droite" onClick={()=>camera.pan(100,0)}>→</button><button aria-label="Vue vers le bas" onClick={()=>camera.pan(0,100)}>↓</button></div></details>
+    </div>
   </section>;
 }

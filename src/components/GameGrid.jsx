@@ -2,6 +2,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { COLS, ROWS, PENS, point, same, presetTrack, validateTrack, finishAt, raceTangent, raceStartPositions, makeRace, placePlayer, naturalPoint, choices, inspectMove, advanceRace } from '../lib/racing';
 import Notebook from './Notebook';
+import RaceDock from './RaceDock';
 import Rules from './Rules';
 import { resumeLabel } from '../lib/online';
 import { simplifyBorder, MAX_BORDER_SAMPLES } from '../lib/racing';
@@ -19,7 +20,7 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
   const [draft,setDraft] = useState([]);
   const [message,setMessage] = useState('Choisis ton Bic. Le dernier arrivé commence ? On tire au sort.');
   const [selected,setSelected] = useState(null);
-  const [zoom,setZoom] = useState(1);
+  const [panelOpen,setPanelOpen] = useState(false);
   const [confirm,setConfirm] = useState(false);
   const [notebook,setNotebook] = useState(1);
   const dialogRef = useRef(null);
@@ -37,7 +38,7 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
   function newRace() {
     if(!ready)return;
     const next=makeRace(names.slice(0,count));
-    setRace(next);setSelected(null);setMessage(next.message);
+    setRace(next);setSelected(null);setPanelOpen(false);setMessage(next.message);
   }
   function removeRoom(entry) {
     try {onHideRoom(entry.room);setRemovedRoom(entry);}
@@ -48,7 +49,7 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
     catch {setMessage('Impossible de rétablir ce cahier. Réessaie.');}
   }
   function resetRace() {
-    setRace(null);setSelected(null);setConfirm(false);setMessage('Les Bics sont prêts. On en refait une ?');
+    setRace(null);setSelected(null);setConfirm(false);setPanelOpen(false);setMessage('Les Bics sont prêts. On en refait une ?');
   }
   function startDrawing() {
     setTrack({outer:[],inner:[],finish:null,direction:track.direction});
@@ -76,17 +77,23 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
       } else setDraft(prev=>same(prev.at(-1),p)?prev:[...prev,p]);
       return;
     }
-    if(phase==='placement'){const next=placePlayer(race,p,track);setRace(next);setMessage(next.message);setSelected(null);}
-    else if(phase==='playing')setSelected(p);
+    if(phase==='placement'||phase==='playing')setSelected(p);
+  }
+  function appendStroke(stroke) {
+    setDraft(prev=>{const next=[...prev];for(const p of stroke)if(!same(next.at(-1),p))next.push(p);return next;});
+  }
+  function commitPlacement() {
+    const next=placePlayer(race,selected??startNodes[0],track);
+    setRace(next);setMessage(next.message);setSelected(null);setPanelOpen(false);
   }
   function commitMove(){
     if(!selected||phase!=='playing')return;
     const next=advanceRace(race,selected,track);setRace(next);setMessage(next.message);
-    if(next.players!==race.players)setSelected(null);
+    if(next.players!==race.players){setSelected(null);setPanelOpen(false);}
   }
   function keyboard(event){
     const steps={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();if(phase==='playing')commitMove();else if(phase==='placement')selectPoint(selected??startNodes[0]);}
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();if(phase==='playing')commitMove();else if(phase==='placement'&&startNodes.length)commitPlacement();}
     else if(steps[event.key]){
       event.preventDefault();
       if(phase==='placement' && startNodes.length){const i=startNodes.findIndex(p=>same(p,selected));const d=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;setSelected(startNodes[(i+d+startNodes.length)%startNodes.length]);}
@@ -94,14 +101,16 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
     }else if(event.key==='Escape')setSelected(null);
   }
   const hint=phase==='setup'?(editing?(tool==='finish'?'3. Pose la ligne de départ':tool==='outer'?'1. Dessine le bord extérieur':'2. Dessine le bord intérieur'):'Un circuit, deux à six copains, un Bic chacun.'):phase==='placement'?'Choisis une intersection libre sur le départ.':phase==='finished'?'La sonnerie peut attendre. Une revanche ?':player.penalty?`Première vitesse · encore ${player.penalty} coup${player.penalty>1?'s':''} à un carreau maximum.`:'Reporte ton dernier trait. Choisis le point suivant.';
-  return <div className="desk">
+  return <div className={`desk ${race?'race-desk':''}`}>
     <header className="masthead"><a className="brand" href="./" aria-label="Pixel Racer, accueil"><span className="brand-mark">pr<span>↗</span></span><span>PIXEL RACER<small>LES JEUX DU FOND DE LA CLASSE</small></span></a><button className="rules-button" onClick={()=>setRules(true)}><span aria-hidden="true">?</span> Les règles du cahier</button></header>
     <div className="title-row"><div><p className="eyebrow">UN CAHIER. QUELQUES BICS. ENCORE UN TOUR.</p><h1>La course des <em>petits carreaux.</em></h1></div><span className="margin-note" aria-hidden="true">Comme à la récré.<br/><span>Mais sans la sonnerie.</span></span></div>
     {!race && recentRooms.length>0 && <section className="resume-courses" aria-label="Reprendre une course"><h2>On reprend notre course ?</h2><p>Ton Bic t’attend. Choisis un cahier pour continuer.</p><div>{recentRooms.map(r=><div className="saved-course" key={r.room}><button className="secondary" onClick={()=>onOnline({room:r.room})}>{resumeLabel(r)}<small>{new Date(r.updatedAt).toLocaleDateString('fr-FR')}</small></button><button className="text-button remove-course" aria-label={`Retirer de mes cahiers : ${resumeLabel(r)}`} onClick={()=>removeRoom(r)}>Retirer de mes cahiers</button></div>)}</div></section>}
     {!race && removedRoom && <div className="removed-course"><p role="status">Course retirée de ton accueil. Elle reste accessible avec ton lien personnel.</p><button className="text-button" onClick={undoRemoval}>Annuler</button></div>}
     <main className="game-layout">
-      <Notebook {...{track,race,player,phase,error,editing,tool,draft,notebook,zoom,setZoom,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard}} tangent={track.finish?raceTangent(track):null}/>
-      <aside className="side-panel">
+      <Notebook {...{track,race,player,phase,error,editing,tool,draft,notebook,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard}} onDrawStroke={appendStroke} tangent={track.finish?raceTangent(track):null}/>
+      {race&&panelOpen&&<button className="race-panel-backdrop" aria-label="Fermer les options" onClick={()=>setPanelOpen(false)}/>}
+      <aside id="race-options" className={`side-panel ${panelOpen?'is-open':''}`}>
+        {race&&<button className="mobile-panel-close secondary" onClick={()=>setPanelOpen(false)}>Revenir au circuit ×</button>}
         <div className="panel-kicker">{phase==='setup'?'01 / ON SORT LES BICS':phase==='placement'?'02 / À VOS PLACES':phase==='finished'?'LA GLOIRE DE LA RÉCRÉ':'03 / À TOI DE JOUER'}</div>
         <h2 style={{color:player?.color}}>{winner?`${winner.name} gagne !`:player?player.name:'Qui joue ?'}</h2><p className="hint">{hint}</p>
         {phase==='setup' && <>
@@ -118,19 +127,21 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
             {error && <p className="editor-error">{error}</p>}<button className="text-button" onClick={usePreset}>Reprendre le circuit de la récré</button>
           </>:<><button className="secondary" onClick={startDrawing}>✎ Dessiner notre circuit</button><button className="text-button" onClick={()=>setTrack(t=>({...t,direction:-t.direction}))}>Sens {track.direction===1?'horaire':'antihoraire'} <span>⇄</span></button><button className="text-button" onClick={()=>{setEditing(true);setTool('finish');setDraft([]);setMessage('Clique dans la piste pour déplacer le départ.');}}>Déplacer la ligne de départ</button></>}</div>
         </>}
-        {phase==='placement' && <><div className="placement-symbol" style={{color:player.color}}>×<span>Pose ton Bic ici.</span></div><p className="small-note">Les points colorés indiquent les places libres. L’ordre a été tiré au sort.</p><button className="secondary" onClick={()=>selectPoint(selected??startNodes[0])} disabled={!startNodes.length}>Choisir {selected?'ce point':'une place libre'}</button></>}
+        {phase==='placement' && <><div className="placement-symbol" style={{color:player.color}}>×<span>Pose ton Bic ici.</span></div><p className="small-note">Les points colorés indiquent les places libres. L’ordre a été tiré au sort.</p><button className="secondary" onClick={commitPlacement} disabled={!startNodes.length || (selected&&!startNodes.some(p=>same(p,selected)))}>Choisir {selected?'ce point':'une place libre'}</button></>}
         {phase==='playing' && <>
           <div className="player-stats"><div><strong>{player.turns+1}</strong><span>prochain coup</span></div><div><strong>{Math.max(Math.abs(player.velocity.x),Math.abs(player.velocity.y))}</strong><span>carreaux / coup</span></div></div>
-          {help && <div className="move-pad" aria-label="Les neuf destinations possibles">{moves.map((p,i)=>{const check=inspectMove(race,p,track);return <button key={i} aria-label={`Destination colonne ${p.x}, ligne ${p.y}${check.crash?', sortie de piste':''}${!check.valid?', occupée':''}`} aria-pressed={same(selected,p)} disabled={!check.valid} className={check.crash?'risky':''} onClick={()=>setSelected(p)}>{['↖','↑','↗','←','•','→','↙','↓','↘'][i]}</button>;})}</div>}
+          {help && <div className="move-pad" aria-label="Les neuf destinations possibles">{moves.map((p,i)=>{const check=inspectMove(race,p,track);return <button key={i} aria-label={`Destination colonne ${p.x}, ligne ${p.y}${check.crash?', sortie de piste':''}${!check.valid?', occupée':''}`} aria-pressed={same(selected,p)} disabled={!check.valid} className={check.crash?'risky':''} onClick={()=>{setSelected(p);setPanelOpen(false);}}>{['↖','↑','↗','←','•','→','↙','↓','↘'][i]}</button>;})}</div>}
           <p className="selection-note">{selected?`Point choisi : ${selected.x} · ${selected.y}`:'Clique une intersection du cahier.'}</p>
           {moveCheck && (!moveCheck.valid||moveCheck.crash) && <p className="move-warning">{!moveCheck.valid?moveCheck.reason:'Ce trait sort de la piste : retour avant le bord et quatre coups au ralenti.'}</p>}
           <button className="primary" style={{background:player.color}} disabled={!moveCheck?.valid} onClick={commitMove}>{moveCheck?.crash?'Jouer avec la pénalité':'Tracer mon coup'} <span>↗</span></button>
           <label className="toggle"><input type="checkbox" checked={help} onChange={e=>{setHelp(e.target.checked);setSelected(null);}}/><span>Aide au calcul<small>Masque les points pour jouer de tête.</small></span></label>
-          {!help && <button className="text-button" onClick={()=>setSelected(naturalPoint(player))}>Je suis bloqué : montrer mon point d’inertie</button>}
+          {!help && <button className="text-button" onClick={()=>{setSelected(naturalPoint(player));setPanelOpen(false);}}>Je suis bloqué : montrer mon point d’inertie</button>}
         </>}
         {winner && <><div className="winner-doodle" aria-hidden="true">★</div><p className="winner-summary">Un tour complet en <strong>{winner.turns} coups</strong>.<br/>Ça mérite une étoile dans la marge.</p><button className="primary" onClick={newRace}>La revanche <span>↻</span></button></>}
         {race && <><ol className="scoreboard">{race.players.map((p,i)=><li key={p.id} className={race.active===i?'active':''} style={{'--pen':p.color}}><span className="ink-dot"/><span>{p.name}<small>{p.position?`${p.turns} coup${p.turns>1?'s':''}${p.penalty?` · ralenti ${p.penalty}`:''}`:'Sur le banc de départ'}</small></span>{race.active===i && <b aria-label="Joueur actif">←</b>}</li>)}</ol><button className="text-button abandon" onClick={()=>setConfirm(true)}>Revenir au début</button></>}
+        {race&&<p className="small-note camera-help">Pince ou utilise la molette pour zoomer, glisse pour te déplacer. « Mon coup » retrouve ton jeu ; un prénom cadre sa voiture.</p>}
       </aside>
+      {race&&<RaceDock {...{player,winner,phase,selected,moveCheck,panelOpen}} canPlay={!winner} disabled={phase==='placement'?!startNodes.length||!!(selected&&!startNodes.some(p=>same(p,selected))):!moveCheck?.valid} onCommit={phase==='placement'?commitPlacement:commitMove} onDetails={()=>setPanelOpen(v=>!v)}/>}
     </main>
     <footer className="game-footer"><p role="status" aria-live="polite">{message}</p><span>2–6 joueurs · un écran · un tour pour gagner</span></footer>
     {(rules||confirm) && <dialog ref={dialogRef} onCancel={()=>{setRules(false);setConfirm(false);}} className="paper-dialog">
