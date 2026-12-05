@@ -52,6 +52,8 @@ Quand ton tour arrive, le titre de l’onglet change, une pastille apparaît sur
 
 Le jeu vérifie les tours toutes les dix secondes au premier plan, toutes les trente secondes dans un onglet masqué, et dès le retour à la page. Les navigateurs peuvent ralentir ou suspendre ces vérifications et le son, notamment sur téléphone verrouillé. Une nouvelle interaction peut être nécessaire après réouverture. Ce sont des alertes dans un onglet ouvert, pas des notifications push quand le jeu est fermé.
 
+Les notifications Push optionnelles peuvent aussi prévenir le prochain joueur lorsque l’onglet est fermé. Chaque joueur les autorise pour sa course et son appareil ; sur iPhone/iPad, il faut ouvrir le jeu ajouté à l’écran d’accueil. Configuration, essai réel et désactivation : [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
+
 Installation Supabase / Vercel et retour arrière : [MULTIPLAYER.md](MULTIPLAYER.md).
 
 ## Développement

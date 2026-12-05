@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Notebook from './Notebook';
 import RaceDock from './RaceDock';
 import Rules from './Rules';
+import PushSettings from './PushSettings';
 import { PENS, choices, inspectMove, naturalPoint, raceTangent, raceStartPositions, same, presetTrack } from '../lib/racing';
 import { newToken, savedRooms, remember, roomLink, roomRequest, parsePersonalLink, resumeView, roomPeople } from '../lib/online';
 import { createTurnObserver } from '../lib/turn-notifications';
@@ -218,6 +219,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
           </>}
           {race && !winner && <label className="toggle"><input type="checkbox" checked={help} onChange={e=>setHelp(e.target.checked)}/><span>Aide au calcul<small>Les neuf points pour retrouver la main.</small></span></label>}
           {winner && <><div className="winner-doodle" aria-hidden="true">★</div><p className="winner-summary">Un tour complet en {winner.turns} coups.<br/>Les traits restent dans ce cahier.</p><button className="primary" onClick={onClose}>Préparer une autre course ↗</button></>}
+          <PushSettings room={entry.room} token={entry.token} player={data.me} onPersonalLink={()=>showLink('player')}/>
           {race && <ol className="scoreboard">{race.players.map((p,i)=><li key={p.id} className={i===race.active?'active':''} style={{'--pen':p.color}}><span className="ink-dot"/><span>{p.name}<small>{p.turns} coup{p.turns>1?'s':''}{p.penalty?` · ralenti ${p.penalty}`:''}</small></span>{i===race.active && <b>←</b>}</li>)}</ol>}
           <button className="text-button" onClick={()=>showLink('player')}>Retrouver mon lien personnel</button>
         </>}
