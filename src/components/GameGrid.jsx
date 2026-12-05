@@ -4,6 +4,7 @@ import { COLS, ROWS, PENS, point, same, presetTrack, validateTrack, finishAt, ra
 import Notebook from './Notebook';
 import RaceDock from './RaceDock';
 import Rules from './Rules';
+import RecoverCourse from './RecoverCourse';
 import { resumeLabel } from '../lib/online';
 import { simplifyBorder, MAX_BORDER_SAMPLES } from '../lib/racing';
 
@@ -106,6 +107,7 @@ export default function GameGrid({onOnline, recentRooms=[], onHideRoom}) {
     <div className="title-row"><div><p className="eyebrow">UN CAHIER. QUELQUES BICS. ENCORE UN TOUR.</p><h1>La course des <em>petits carreaux.</em></h1></div><span className="margin-note" aria-hidden="true">Comme à la récré.<br/><span>Mais sans la sonnerie.</span></span></div>
     {!race && recentRooms.length>0 && <section className="resume-courses" aria-label="Reprendre une course"><h2>On reprend notre course ?</h2><p>Ton Bic t’attend. Choisis un cahier pour continuer.</p><div>{recentRooms.map(r=><div className="saved-course" key={r.room}><button className="secondary" onClick={()=>onOnline({room:r.room})}>{resumeLabel(r)}<small>{new Date(r.updatedAt).toLocaleDateString('fr-FR')}</small></button><button className="text-button remove-course" aria-label={`Retirer de mes cahiers : ${resumeLabel(r)}`} onClick={()=>removeRoom(r)}>Retirer de mes cahiers</button></div>)}</div></section>}
     {!race && removedRoom && <div className="removed-course"><p role="status">Course retirée de ton accueil. Elle reste accessible avec ton lien personnel.</p><button className="text-button" onClick={undoRemoval}>Annuler</button></div>}
+    {!race&&<RecoverCourse onRecover={onOnline}/>}
     <main className="game-layout">
       <Notebook {...{track,race,player,phase,error,editing,tool,draft,notebook,help,selected,moveCheck,moves,center,startNodes,selectPoint,keyboard}} onDrawStroke={appendStroke} tangent={track.finish?raceTangent(track):null}/>
       {race&&panelOpen&&<button className="race-panel-backdrop" aria-label="Fermer les options" onClick={()=>setPanelOpen(false)}/>}

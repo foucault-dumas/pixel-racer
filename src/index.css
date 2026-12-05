@@ -99,3 +99,5 @@ body{min-width:320px}
 }
 @media(max-width:360px){.camera-toolbar{gap:3px;padding:4px}.camera-toolbar>button{padding:5px;font-size:11px}.camera-toolbar .zoom button{min-width:30px}.zoom-value{width:39px}.camera-pan summary{min-width:28px}.race-desk .rules-button{max-width:100px;text-align:right}.race-desk .brand{font-size:10px;gap:5px}}
 @media(max-width:1000px) and (max-height:500px){.race-desk .page-heading{display:none}.camera-players{display:flex;flex-wrap:nowrap;overflow-x:auto}.camera-players button{min-height:32px;flex:1 0 70px}.race-desk .masthead{min-height:30px}.race-desk .side-panel.is-open{top:44px;max-height:calc(100svh - 140px)}}
+
+.push-settings{border-top:1px dashed #a7b4bf;margin-top:18px;padding-top:14px}.push-settings h3{font-family:var(--hand);font-size:18px;margin:0 0 8px}.push-settings p{font-size:13px;line-height:1.55}.recover-course{margin:0 0 20px;font-size:14px}.recover-course summary{cursor:pointer;padding:10px 0}.recover-course form{max-width:650px;background:var(--paper);padding:14px}.push-settings .secondary{font-size:13px}

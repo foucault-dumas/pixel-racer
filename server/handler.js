@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { GameError, fail, hash, validId, validToken, createRoom, transition, snapshot } from './game.js';
 
-export function makeHandler({store,secret,enabled=true}) {
+export function makeHandler({store,secret,enabled=true,notifyTurn,defer=p=>p}) {
   return async function handler(req,res) {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -62,6 +62,12 @@ export function makeHandler({store,secret,enabled=true}) {
       if (next === room) return res.status(200).json(snapshot(room,token));
       const saved = await store.save(next,room.version);
       if (!saved) fail(409,'Un autre Bic a joué ou rejoint. Actualise puis réessaie.');
+      // Optional side effect, only after a successful atomic save. Delivery
+      // failures and even scheduler failures cannot turn a saved move into 503.
+      if(notifyTurn) {
+        try {defer(Promise.resolve().then(()=>notifyTurn(room,saved)).catch(()=>{}));}
+        catch { /* The course is already saved. */ }
+      }
       return res.status(200).json(snapshot(saved,token));
     } catch (error) {
       const status = error instanceof GameError ? error.status : error instanceof SyntaxError ? 400 : 503;
