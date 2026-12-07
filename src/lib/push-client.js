@@ -9,6 +9,26 @@ export function applicationKey(value) {
   const raw=atob(value.replace(/-/g,'+').replace(/_/g,'/'));
   return Uint8Array.from(raw,c=>c.charCodeAt(0));
 }
+
+// Called directly by the click handler. Permission precedes every async setup
+// operation so browsers that require a user gesture can show their prompt.
+export async function enableTurnNotifications({notification,registration,publicKey,saveBic,subscribe}) {
+  const permission=notification.permission==='granted'?'granted':await notification.requestPermission();
+  if(permission!=='granted')return permission;
+  const sub=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:applicationKey(publicKey)});
+  await saveBic();
+  await subscribe(sub.toJSON());
+  return permission;
+}
+
+export function pushActivationError(error,permission) {
+  if(error?.name==='NotAllowedError'||/permission denied/i.test(error?.message||'')) {
+    return permission==='granted'
+      ? 'L’autorisation du site est accordée, mais l’inscription aux notifications est refusée par le navigateur. Sur PC, vérifie Windows → Paramètres → Système → Notifications : active les notifications et celles de Microsoft Edge si présent. Utilise une fenêtre normale, puis recharge le jeu et réessaie. Si ce PC est géré par ton organisation, une restriction peut aussi bloquer l’inscription.'
+      : 'Le navigateur refuse l’inscription. Autorise les notifications dans les paramètres de ce site, puis réessaie.';
+  }
+  return error?.message||'Activation impossible pour le moment. Réessaie.';
+}
 export async function pushRequest(room,token,action,extra={}) {
   const response=await fetch('/api/push',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
     body:JSON.stringify({room,action,...extra}),cache:'no-store',signal:AbortSignal.timeout(15000)});

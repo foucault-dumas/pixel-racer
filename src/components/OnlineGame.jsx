@@ -4,6 +4,7 @@ import Notebook from './Notebook';
 import RaceDock from './RaceDock';
 import Rules from './Rules';
 import PushSettings from './PushSettings';
+import ShareLinkDialog from './ShareLinkDialog';
 import { PENS, choices, inspectMove, naturalPoint, raceTangent, raceStartPositions, same, presetTrack } from '../lib/racing';
 import { newToken, savedRooms, remember, roomLink, roomRequest, parsePersonalLink, resumeView, roomPeople } from '../lib/online';
 import { createTurnObserver } from '../lib/turn-notifications';
@@ -26,7 +27,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
   const [recoveryLink,setRecoveryLink] = useState('');
   const [backedUp,setBackedUp] = useState(!!entry.recoverySaved);
   const [selected,setSelected] = useState(null), [help,setHelp] = useState(true), [panelOpen,setPanelOpen] = useState(false);
-  const [share,setShare] = useState(null), [copied,setCopied] = useState(false), [rules,setRules] = useState(false);
+  const [share,setShare] = useState(null), [rules,setRules] = useState(false);
   const dialog = useRef(null);
   const race = data?.race, track = data?.track || options.track || presetTrack();
   const phase = race?.phase || 'setup', player = race?.players[race.active];
@@ -151,7 +152,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
       if(nodes.length)setSelected(nodes[(index+delta+nodes.length)%nodes.length]);
     }
   }
-  function showLink(kind) {setCopied(false);setShare(kind);}
+  function showLink(kind) {setShare(kind);}
   function recover(e) {
     e.preventDefault();
     try {onRecover(parsePersonalLink(recoveryLink,entry.room));}
@@ -164,7 +165,6 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
   const link=share ? roomLink(entry.room,share==='invite'?'invite':'player',share==='invite'?entry.invite:entry.token) : '';
   const sessionTools=(<div className="session-tools">
         {data && !backedUp && share!=='player' && <div className="backup-note"><strong>Pour revenir demain</strong><p>Garde ton lien personnel, même si ce navigateur mémorise ton Bic.</p><button className="secondary" onClick={()=>showLink('player')}>Garder mon lien personnel</button></div>}
-        {data && share && <div className="share-box"><p><strong>{share==='invite'?'À envoyer aux copains':'Ton passeport pour cette course'}</strong><br/>{share==='invite'?'Ce lien permet de prendre un Bic avant le départ.':'Garde ce lien dans tes notes ou tes favoris. Il retrouve ton Bic même sur un autre appareil. Il est privé : ne l’envoie pas aux autres joueurs.'}</p><input aria-label={share==='invite'?'Lien d’invitation':'Lien personnel privé'} readOnly value={link} onFocus={e=>e.target.select()}/><button className="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopied(true);}catch{setError('Sélectionne le lien et copie-le manuellement.');}}}>{copied?'Lien copié ✓':'Copier le lien'}</button>{share==='player' && <button className="secondary" onClick={keepLink}>J’ai gardé mon lien</button>}<button className="text-button" onClick={()=>setShare(null)}>{share==='player'?'Plus tard':'Fermer'}</button></div>}
     </div>);
   return <div className={`desk ${race?'race-desk':''}`}>
     <header className="masthead"><button className="brand brand-button" onClick={onClose}><span className="brand-mark">pr<span>↗</span></span><span>PIXEL RACER<small>LE CAHIER QUI VOYAGE</small></span></button><div className="header-actions"><button className="sound-button" aria-pressed={soundEnabled} aria-label={soundEnabled?'Couper le son des tours':'Activer le son des tours'} title="Un petit clic quand ton tour arrive. Le navigateur peut suspendre le son en arrière-plan." onClick={toggleSound}><span aria-hidden="true">{soundEnabled?'🔊':'🔇'}</span> {soundEnabled?'Son activé':'Son coupé'}</button><button className="rules-button" onClick={()=>setRules(true)}>ⓘ Les règles du cahier</button></div></header>
@@ -232,6 +232,7 @@ export default function OnlineGame({options,onClose,onRecover,penAudio,soundEnab
       {race&&<RaceDock {...{player,winner,phase,selected,moveCheck,busy,panelOpen}} canPlay={myTurn} error={error || (connection==='offline'?'Connexion interrompue. Ouvre les options pour réessayer.':'')} disabled={!available || (phase==='placement'?!startNodes.length||!!(selected&&!startNodes.some(p=>same(p,selected))):!moveCheck?.valid)} onCommit={commit} onDetails={()=>setPanelOpen(v=>!v)}/>}
     </main>
     <footer className="game-footer"><p role="status">{busy?'Le cahier enregistre…':connection==='offline'?'En attente de connexion.':race?.message || 'Chacun son Bic, chacun son rythme. Aucun chronomètre.'}</p><span>2–6 joueurs · à distance · sauvegarde après chaque coup</span></footer>
+    {data&&share&&<ShareLinkDialog key={share} kind={share} link={link} onClose={()=>setShare(null)} onKeep={keepLink}/>}
     {rules && <dialog ref={dialog} className="paper-dialog" onCancel={()=>setRules(false)}><Rules close={()=>setRules(false)}/></dialog>}
   </div>;
 }
